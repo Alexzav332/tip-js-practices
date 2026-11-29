@@ -3,59 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Практическая работа № 3 — список задач</title>
+  <title>ПР3 — Работа с DOM и событиями</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <div>
-        <p class="eyebrow">Технологии индустриального программирования</p>
-        <h1>Список задач семинара</h1>
-      </div>
-      <a class="variant-link" href="?dataset=variant">Свой вариант · № 4</a>
-    </div>
-  </header>
+  <main class="page">
+    <header class="page-header">
+      <p class="eyebrow">Технологии индустриального программирования / ПР3</p>
+      <h1>Мои задачи</h1>
+      <p>Список, фильтры и события. Изменения хранятся только до перезагрузки страницы.</p>
+      <nav class="page-links" aria-label="Учебные страницы">
+        <a href="./index.html">Общий набор</a>
+        <a href="./index.html?dataset=variant">Свой вариант</a>
+        <a href="./examples/dom-events.html">Эксперименты</a>
+        <a href="./checks.html">Проверки</a>
+      </nav>
+      <p id="dataset-label" class="muted">Набор ещё не загружен</p>
+    </header>
 
-  <main class="container page-content">
-    <section class="intro" aria-labelledby="intro-title">
-      <div>
-        <p class="eyebrow">Практическая работа № 3</p>
-        <h2 id="intro-title">Подготовка семинара</h2>
-        <p>Интерактивный список задач. Можно переключать статус, удалять записи и фильтровать список.</p>
-      </div>
+    <section aria-labelledby="summary-heading" class="panel">
+      <h2 id="summary-heading">Сводка по всему списку</h2>
+      <dl id="task-summary" class="summary-grid">
+        <div><dt>Всего</dt><dd data-stat="total">—</dd></div>
+        <div><dt>Выполнено</dt><dd data-stat="completed">—</dd></div>
+        <div><dt>Осталось</dt><dd data-stat="pending">—</dd></div>
+        <div><dt>Прогресс</dt><dd data-stat="progress">—</dd></div>
+        <div><dt>Показано</dt><dd data-stat="visible">—</dd></div>
+      </dl>
     </section>
 
-    <section class="summary-panel" id="task-summary" aria-label="Сводка по задачам">
-      <div class="stat"><span>Всего задач</span><strong data-stat="total">0</strong></div>
-      <div class="stat"><span>Выполнено</span><strong data-stat="completed">0</strong></div>
-      <div class="stat"><span>Осталось</span><strong data-stat="pending">0</strong></div>
-      <div class="stat"><span>Прогресс</span><strong data-stat="progress">0.0%</strong></div>
-      <div class="stat"><span>Показано</span><strong data-stat="visible">0</strong></div>
-    </section>
-
-    <section class="list-panel" aria-labelledby="list-title">
-      <div class="section-heading">
-        <div>
-          <h2 id="list-title">Задачи</h2>
-          <p class="muted">Статус и сводка обновляются после каждого действия.</p>
-        </div>
+    <section class="panel" aria-labelledby="list-heading">
+      <h2 id="list-heading">Список задач</h2>
+      <div id="task-filters" class="filters" role="group" aria-label="Фильтр по статусу">
+        <button type="button" data-filter="all" aria-pressed="true" class="is-active"><span class="filter-label">Все</span></button>
+        <button type="button" data-filter="pending" aria-pressed="false"><span class="filter-label">В работе</span></button>
+        <button type="button" data-filter="completed" aria-pressed="false"><span class="filter-label">Выполненные</span></button>
       </div>
-
-      <div id="filter-controls" class="filter-controls" aria-label="Фильтр задач">
-        <button type="button" class="filter-button is-active" data-filter="all" aria-pressed="true"><span>Все</span></button>
-        <button type="button" class="filter-button" data-filter="pending" aria-pressed="false"><span>В работе</span></button>
-        <button type="button" class="filter-button" data-filter="completed" aria-pressed="false"><span>Выполненные</span></button>
-      </div>
-
       <p id="operation-message" class="operation-message" role="status" aria-live="polite"></p>
-      <p id="empty-state" class="empty-state" hidden></p>
-      <ul id="task-list" class="task-list" aria-label="Список задач"></ul>
+      <p id="empty-message" class="empty-message" hidden></p>
+      <ul id="task-list" class="task-list" aria-label="Задачи"></ul>
+      <noscript>Для выполнения работы необходимо разрешить JavaScript в браузере.</noscript>
     </section>
-
   </main>
-
-  <footer class="site-footer"><div class="container">Учебная работа · JavaScript, DOM и делегирование событий</div></footer>
 </body>
 </html>

@@ -1,42 +1,43 @@
-const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
 
 function isValidId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
-function validateTitle(title) {
+function isValidTitle(title) {
   if (typeof title !== "string") {
-    return { ok: false, error: "Название задачи должно быть строкой." };
+    return false;
   }
-  const normalizedTitle = title.trim();
-  if (normalizedTitle.length < 1 || normalizedTitle.length > 100) {
-    return { ok: false, error: "Название должно содержать от 1 до 100 символов." };
-  }
-  return { ok: true, title: normalizedTitle };
+
+  const trimmed = title.trim();
+  return trimmed.length >= 1 && trimmed.length <= 100;
 }
 
-function validateIdResult(id) {
-  return isValidId(id)
-    ? { ok: true }
-    : { ok: false, error: "Идентификатор должен быть положительным безопасным целым числом." };
+function isValidPriority(priority) {
+  return ["low", "medium", "high"].includes(priority);
+}
+
+function failure(error) {
+  return { ok: false, error };
 }
 
 export function createTask(id, title, priority = "medium") {
-  const idCheck = validateIdResult(id);
-  if (!idCheck.ok) return idCheck;
+  if (!isValidId(id)) {
+    return failure("Некорректный идентификатор");
+  }
 
-  const titleCheck = validateTitle(title);
-  if (!titleCheck.ok) return titleCheck;
+  if (!isValidTitle(title)) {
+    return failure("Некорректное название");
+  }
 
-  if (!VALID_PRIORITIES.has(priority)) {
-    return { ok: false, error: "Приоритет должен быть low, medium или high." };
+  if (!isValidPriority(priority)) {
+    return failure("Некорректный приоритет");
   }
 
   return {
     ok: true,
     task: {
       id,
-      title: titleCheck.title,
+      title: title.trim(),
       completed: false,
       priority,
     },
@@ -57,62 +58,91 @@ export function getTaskTitles(tasks) {
 
 export function getTaskStats(tasks) {
   const total = tasks.length;
-  const completed = tasks.filter((task) => task.completed === true).length;
+  const completed = tasks.filter((task) => task.completed).length;
   const pending = total - completed;
-  const progress = total > 0 ? (completed / total) * 100 : 0;
-  return { total, completed, pending, progress };
+
+  return {
+    total,
+    completed,
+    pending,
+    progress: total === 0 ? 0 : (completed / total) * 100,
+  };
 }
 
 export function addTask(tasks, id, title, priority = "medium") {
-  const idCheck = validateIdResult(id);
-  if (!idCheck.ok) return idCheck;
-  if (findTaskById(tasks, id)) {
-    return { ok: false, error: `Задача с id ${id} уже существует.` };
+  if (!isValidId(id)) {
+    return failure("Некорректный идентификатор");
   }
 
-  const creation = createTask(id, title, priority);
-  if (!creation.ok) return creation;
-  return { ok: true, tasks: [...tasks, creation.task] };
+  if (tasks.some((task) => task.id === id)) {
+    return failure("Задача с таким id уже существует");
+  }
+
+  const result = createTask(id, title, priority);
+
+  if (!result.ok) {
+    return result;
+  }
+
+  return {
+    ok: true,
+    tasks: [...tasks, result.task],
+  };
 }
 
 export function setTaskCompleted(tasks, id, completed) {
-  const idCheck = validateIdResult(id);
-  if (!idCheck.ok) return idCheck;
-  if (typeof completed !== "boolean") {
-    return { ok: false, error: "Статус completed должен быть логическим значением true или false." };
-  }
-  if (!findTaskById(tasks, id)) {
-    return { ok: false, error: `Задача с id ${id} не найдена.` };
+  if (!isValidId(id)) {
+    return failure("Некорректный идентификатор");
   }
 
-  const nextTasks = tasks.map((task) =>
-    task.id === id ? { ...task, completed } : task,
-  );
-  return { ok: true, tasks: nextTasks };
+  if (typeof completed !== "boolean") {
+    return failure("Статус должен быть boolean");
+  }
+
+  if (!tasks.some((task) => task.id === id)) {
+    return failure("Задача не найдена");
+  }
+
+  return {
+    ok: true,
+    tasks: tasks.map((task) =>
+      task.id === id ? { ...task, completed } : task
+    ),
+  };
 }
 
 export function renameTask(tasks, id, title) {
-  const idCheck = validateIdResult(id);
-  if (!idCheck.ok) return idCheck;
-  if (!findTaskById(tasks, id)) {
-    return { ok: false, error: `Задача с id ${id} не найдена.` };
+  if (!isValidId(id)) {
+    return failure("Некорректный идентификатор");
   }
 
-  const titleCheck = validateTitle(title);
-  if (!titleCheck.ok) return titleCheck;
+  if (!isValidTitle(title)) {
+    return failure("Некорректное название");
+  }
 
-  const nextTasks = tasks.map((task) =>
-    task.id === id ? { ...task, title: titleCheck.title } : task,
-  );
-  return { ok: true, tasks: nextTasks };
+  if (!tasks.some((task) => task.id === id)) {
+    return failure("Задача не найдена");
+  }
+
+  return {
+    ok: true,
+    tasks: tasks.map((task) =>
+      task.id === id ? { ...task, title: title.trim() } : task
+    ),
+  };
 }
 
 export function removeTask(tasks, id) {
-  const idCheck = validateIdResult(id);
-  if (!idCheck.ok) return idCheck;
-  if (!findTaskById(tasks, id)) {
-    return { ok: false, error: `Задача с id ${id} не найдена.` };
+  if (!isValidId(id)) {
+    return failure("Некорректный идентификатор");
   }
 
-  return { ok: true, tasks: tasks.filter((task) => task.id !== id) };
+  if (!tasks.some((task) => task.id === id)) {
+    return failure("Задача не найдена");
+  }
+
+  return {
+    ok: true,
+    tasks: tasks.filter((task) => task.id !== id),
+  };
 }

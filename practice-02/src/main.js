@@ -1,9 +1,5 @@
-
 import { demoTasks, variantNumber, variantTasks } from "./data.js";
-
 import {
-  createTask,
-  findTaskById,
   getPendingTasks,
   getTaskTitles,
   getTaskStats,
@@ -13,142 +9,127 @@ import {
   removeTask,
 } from "./task-service.js";
 
-function printStats(label, tasks) {
-  const stats = getTaskStats(tasks);
-
-  console.log(`\n${label}`);
-  console.log(
-    `Всего: ${stats.total}, выполнено: ${stats.completed}, ` +
-    `осталось: ${stats.pending}, прогресс: ${stats.progress.toFixed(1)}%`
-  );
-}
-
-function printTasks(label, tasks) {
-  console.log(`\n${label}`);
-  console.table(tasks);
-}
-
-function runOperation(label, currentTasks, operation) {
-  const result = operation(currentTasks);
-
-  if (!result.ok) {
-    console.log(`Ошибка (${label}): ${result.error}`);
-    return currentTasks;
+// Вывод сводки. Расчёт выполняется в task-service.js, здесь только отображение.
+function showStats(tasks) {
+  const { total, completed, pending, progress } = getTaskStats(tasks);
+  console.log(`Всего: ${total}; выполнено: ${completed}; осталось: ${pending}`);
+  if (total === 0) {
+    console.log("Задач пока нет");
+  } else {
+    console.log(`Прогресс: ${progress.toFixed(1)}%`);
   }
-
-  printTasks(label, result.tasks);
-  printStats(`Статистика: ${label}`, result.tasks);
-
-  return result.tasks;
 }
 
-console.log("ПР2. Демонстрационный сценарий");
-console.log("Номер варианта:", variantNumber);
+console.log("=== ОБЩИЙ СЦЕНАРИЙ ===");
 
-const originalDemoTasks = demoTasks.map((task) => ({ ...task }));
 let currentTasks = demoTasks;
 
-printTasks("Исходный общий набор", currentTasks);
-printStats("Исходная статистика", currentTasks);
-console.log("Невыполненные задачи:", getPendingTasks(currentTasks));
-console.log("Названия задач:", getTaskTitles(currentTasks));
-console.log("Поиск задачи id=4:", findTaskById(currentTasks, 4));
+console.log("Названия:", getTaskTitles(currentTasks));
+console.log("Невыполненные:", getTaskTitles(getPendingTasks(currentTasks)));
+console.log("--- Исходный набор ---");
+showStats(currentTasks);
 
-// 1. Добавление задачи id=20
-currentTasks = runOperation(
-  "Добавление задачи id=20",
-  currentTasks,
-  (tasks) => addTask(tasks, 20, "Сдать практическую работу", "high")
-);
+const addResult = addTask(currentTasks, 20, "Добавить проверку", "high");
+if (addResult.ok) {
+  currentTasks = addResult.tasks;
+} else {
+  console.error(`Ошибка: ${addResult.error}`);
+}
+console.log("--- После добавления id 20 ---");
+showStats(currentTasks);
 
-// 2. Отметить задачу id=4 выполненной
-currentTasks = runOperation(
-  "Выполнение задачи id=4",
-  currentTasks,
-  (tasks) => setTaskCompleted(tasks, 4, true)
-);
+const completeResult = setTaskCompleted(currentTasks, 4, true);
+if (completeResult.ok) {
+  currentTasks = completeResult.tasks;
+} else {
+  console.error(`Ошибка: ${completeResult.error}`);
+}
+console.log("--- После выполнения id 4 ---");
+showStats(currentTasks);
 
-// 3. Переименование задачи id=10
-currentTasks = runOperation(
-  "Переименование задачи id=10",
-  currentTasks,
-  (tasks) => renameTask(tasks, 10, "Оформить итоговый README")
-);
+const renameResult = renameTask(currentTasks, 10, "Подготовить инструкцию запуска");
+if (renameResult.ok) {
+  currentTasks = renameResult.tasks;
+} else {
+  console.error(`Ошибка: ${renameResult.error}`);
+}
+console.log("--- После переименования id 10 ---");
+showStats(currentTasks);
 
-// 4. Удаление задачи id=7
-currentTasks = runOperation(
-  "Удаление задачи id=7",
-  currentTasks,
-  (tasks) => removeTask(tasks, 7)
-);
+const removeResult = removeTask(currentTasks, 7);
+if (removeResult.ok) {
+  currentTasks = removeResult.tasks;
+} else {
+  console.error(`Ошибка: ${removeResult.error}`);
+}
+console.log("--- После удаления id 7 ---");
+showStats(currentTasks);
 
-// 5. Обработанная ошибка: повторное добавление id=20
-currentTasks = runOperation(
-  "Повторное добавление id=20",
-  currentTasks,
-  (tasks) => addTask(tasks, 20, "Дубликат", "low")
-);
+// Обработанный отказ: такой id уже есть, состояние не заменяется.
+const duplicateResult = addTask(currentTasks, 20, "Дубликат", "low");
+if (duplicateResult.ok) {
+  currentTasks = duplicateResult.tasks;
+} else {
+  console.error(`Ошибка: ${duplicateResult.error}`);
+}
+console.log("--- После отказа состояние прежнее ---");
+showStats(currentTasks);
 
-console.log(
-  "\nИсходный demoTasks не изменился:",
-  JSON.stringify(demoTasks) === JSON.stringify(originalDemoTasks)
-);
+console.log("Итоговые идентификаторы:", currentTasks.map((task) => task.id));
+console.log("Исходный demoTasks сохранён:", getTaskTitles(demoTasks));
 
-console.log("\nИтоговые id общего набора:", currentTasks.map((task) => task.id));
+console.log(`=== ИНДИВИДУАЛЬНЫЙ ВАРИАНТ № ${variantNumber} ===`);
 
-// Индивидуальный сценарий
-console.log(`\n===== Индивидуальный вариант ${variantNumber} =====`);
+let variantCurrent = variantTasks;
 
-let variantCurrentTasks = variantTasks;
-const originalVariantTasks = variantTasks.map((task) => ({ ...task }));
+console.log("Названия варианта:", getTaskTitles(variantCurrent));
+console.log("--- Исходный набор варианта ---");
+showStats(variantCurrent);
 
-printTasks("Исходный индивидуальный набор", variantCurrentTasks);
-printStats("Исходная статистика варианта", variantCurrentTasks);
+const addVariant = addTask(variantCurrent, 80, "Подготовить отчёт о семинаре", "high");
+if (addVariant.ok) {
+  variantCurrent = addVariant.tasks;
+} else {
+  console.error(`Ошибка: ${addVariant.error}`);
+}
+console.log("--- После добавления id 80 ---");
+showStats(variantCurrent);
 
-// Добавить id=80
-variantCurrentTasks = runOperation(
-  "Добавление задачи id=80",
-  variantCurrentTasks,
-  (tasks) => addTask(tasks, 80, "Провести семинар", "high")
-);
+const completeVariant = setTaskCompleted(variantCurrent, 11, true);
+if (completeVariant.ok) {
+  variantCurrent = completeVariant.tasks;
+} else {
+  console.error(`Ошибка: ${completeVariant.error}`);
+}
+console.log("--- После выполнения id 11 ---");
+showStats(variantCurrent);
 
-// Выполнить задачу id=11
-variantCurrentTasks = runOperation(
-  "Выполнение задачи id=11",
-  variantCurrentTasks,
-  (tasks) => setTaskCompleted(tasks, 11, true)
-);
+const renameVariant = renameTask(variantCurrent, 23, "Обновить раздаточные материалы");
+if (renameVariant.ok) {
+  variantCurrent = renameVariant.tasks;
+} else {
+  console.error(`Ошибка: ${renameVariant.error}`);
+}
+console.log("--- После переименования id 23 ---");
+showStats(variantCurrent);
 
-// Переименовать задачу id=23
-variantCurrentTasks = runOperation(
-  "Переименование задачи id=23",
-  variantCurrentTasks,
-  (tasks) => renameTask(tasks, 23, "Подготовить программу и расписание семинара")
-);
+const removeVariant = removeTask(variantCurrent, 37);
+if (removeVariant.ok) {
+  variantCurrent = removeVariant.tasks;
+} else {
+  console.error(`Ошибка: ${removeVariant.error}`);
+}
+console.log("--- После удаления id 37 ---");
+showStats(variantCurrent);
 
-// Удалить задачу id=37
-variantCurrentTasks = runOperation(
-  "Удаление задачи id=37",
-  variantCurrentTasks,
-  (tasks) => removeTask(tasks, 37)
-);
+const duplicateVariant = addTask(variantCurrent, 80, "Дубликат", "low");
+if (duplicateVariant.ok) {
+  variantCurrent = duplicateVariant.tasks;
+} else {
+  console.error(`Ошибка: ${duplicateVariant.error}`);
+}
+console.log("--- После отказа состояние прежнее ---");
+showStats(variantCurrent);
 
-// Повторно добавить id=80 — ожидаемая ошибка
-variantCurrentTasks = runOperation(
-  "Повторное добавление id=80",
-  variantCurrentTasks,
-  (tasks) => addTask(tasks, 80, "Повторная задача", "medium")
-);
-
-console.log(
-  "\nИсходный variantTasks не изменился:",
-  JSON.stringify(variantTasks) === JSON.stringify(originalVariantTasks)
-);
-
-console.log(
-  "\nИтоговые id индивидуального набора:",
-  variantCurrentTasks.map((task) => task.id)
-);
-
-// Дополнительная демонстрация createTask
-console.log("\nСоздание отдельной задачи:", createTask(99, "Проверить результат"));
+console.log("Итоговые идентификаторы варианта:", variantCurrent.map((task) => task.id));
+console.log("Исходный variantTasks сохранён:", getTaskTitles(variantTasks));

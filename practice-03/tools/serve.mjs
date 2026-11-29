@@ -1,44 +1,89 @@
+// Готовый локальный сервер статических файлов. Разработка сервера не входит в ПР3.
+// Привязка только к 127.0.0.1. Не использовать для публикации в интернете.
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const portArg = Number(process.argv[2] ?? 5503);
-const port = Number.isInteger(portArg) && portArg > 0 && portArg < 65536 ? portArg : 5503;
-const contentTypes = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-};
-
-const server = http.createServer(async (request, response) => {
+const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
+const port = Number(process.argv[2] ?? 5503);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+  console.error("Порт должен быть целым числом от 1024 до 65535.");
+  process.exit(1);
+}
+const types = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+]);
+function allowedFile(name) {
+  return ["index.html", "checks.html", "styles.css"].includes(name)
+    || name.startsWith("src/") || name.startsWith("examples/")
+    || name === "checks/browser.checks.js";
+}
+function sendText(res, status, message, head = false) {
+  res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(head ? undefined : message);
+}
+const server = http.createServer(async (req, res) => {
+  const head = req.method === "HEAD";
+  if (req.method !== "GET" && !head) {
+    res.setHeader("Allow", "GET, HEAD");
+    sendText(res, 405, "Method not allowed");
+    return;
+  }
   try {
-    const requestUrl = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
-    let pathname = decodeURIComponent(requestUrl.pathname);
-    if (pathname === "/") pathname = "/index.html";
-    const target = path.resolve(directory, `.${pathname}`);
-    if (!target.startsWith(`${directory}${path.sep}`) && target !== directory) {
-      response.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
-      response.end("403 Forbidden");
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(req.url, `http://127.0.0.1:${port}`).pathname);
+    } catch {
+      sendText(res, 400, "Bad request", head);
       return;
     }
-
-    const body = await readFile(target);
-    const contentType = contentTypes[path.extname(target)] ?? "application/octet-stream";
-    response.writeHead(200, { "content-type": contentType, "x-content-type-options": "nosniff" });
-    response.end(body);
+    if (pathname.includes("\\") || pathname.includes("\0")
+        || pathname.split("/").some((part) => part.startsWith("."))) {
+      sendText(res, 403, "Forbidden", head);
+      return;
+    }
+    const name = pathname === "/" ? "index.html" : pathname.slice(1);
+    const type = types.get(path.extname(name));
+    if (!allowedFile(name) || !type) {
+      sendText(res, 404, "Not found", head);
+      return;
+    }
+    const filename = await realpath(path.join(root, name));
+    const relative = path.relative(root, filename);
+    if (relative.startsWith(`..${path.sep}`) || relative === ".." || path.isAbsolute(relative)) {
+      sendText(res, 403, "Forbidden", head);
+      return;
+    }
+    const content = await readFile(filename);
+    res.writeHead(200, {
+      "Content-Type": type,
+      "Content-Length": content.length,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(head ? undefined : content);
   } catch (error) {
-    const status = error?.code === "ENOENT" ? 404 : 500;
-    response.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
-    response.end(status === 404 ? "404 Not Found" : "500 Internal Server Error");
+    if (["ENOENT", "ENOTDIR", "EISDIR"].includes(error.code)) {
+      sendText(res, 404, "Not found", head);
+    } else {
+      console.error(error);
+      sendText(res, 500, "Internal server error", head);
+    }
   }
 });
-
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(`Порт ${port} занят. Например: node tools/serve.mjs ${port + 1}`);
+  } else {
+    console.error(error.message);
+  }
+  process.exitCode = 1;
+});
 server.listen(port, "127.0.0.1", () => {
-  console.log(`Практическая работа № 3 доступна: http://127.0.0.1:${port}/`);
-  console.log("Остановить сервер: Ctrl+C");
+  console.log(`ПР3: http://127.0.0.1:${port}/`);
+  console.log(`Проверки: http://127.0.0.1:${port}/checks.html`);
+  console.log("Остановка: Ctrl+C. После изменения файлов обновите страницу вручную.");
 });

@@ -1,81 +1,73 @@
 import { getTaskStats } from "./task-service.js";
 
-const PRIORITY_LABELS = {
-  low: "Низкий",
-  medium: "Средний",
-  high: "Высокий",
-};
+const PRIORITY_LABELS = { low: "Низкий", medium: "Средний", high: "Высокий" };
+
+function createText(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text; // только текст, не HTML
+  return node;
+}
+
+function createActionButton(action, label, pressed) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.action = action;
+  if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
+  button.append(createText("span", "action-label", label));
+  return button;
+}
 
 export function createTaskElement(task) {
-  const item = document.createElement("li");
-  item.classList.add("task-card");
-  item.dataset.taskId = String(task.id);
-  if (task.completed) item.classList.add("is-completed");
-
-  const title = document.createElement("h3");
-  title.classList.add("task-title");
-  title.textContent = task.title;
-
-  const status = document.createElement("p");
-  status.classList.add("task-status");
-  status.textContent = task.completed ? "Выполнена" : "В работе";
-
-  const priority = document.createElement("p");
-  priority.classList.add("task-priority");
-  priority.textContent = `Приоритет: ${PRIORITY_LABELS[task.priority]}`;
+  const card = document.createElement("li");
+  card.className = "task-card";
+  if (task.completed) card.classList.add("is-completed");
+  card.dataset.taskId = String(task.id);
 
   const actions = document.createElement("div");
-  actions.classList.add("task-actions");
+  actions.className = "task-actions";
+  actions.append(
+    createActionButton("toggle", "Выполнена", task.completed),
+    createActionButton("delete", "Удалить")
+  );
 
-  const toggleButton = document.createElement("button");
-  toggleButton.type = "button";
-  toggleButton.dataset.action = "toggle";
-  toggleButton.setAttribute("aria-pressed", String(task.completed));
-  toggleButton.classList.add("button", "button-secondary");
-  const toggleLabel = document.createElement("span");
-  toggleLabel.classList.add("action-label");
-  toggleLabel.textContent = "Выполнена";
-  toggleButton.append(toggleLabel);
-
-  const deleteButton = document.createElement("button");
-  deleteButton.type = "button";
-  deleteButton.dataset.action = "delete";
-  deleteButton.classList.add("button", "button-danger");
-  const deleteLabel = document.createElement("span");
-  deleteLabel.classList.add("action-label");
-  deleteLabel.textContent = "Удалить";
-  deleteButton.append(deleteLabel);
-
-  actions.append(toggleButton, deleteButton);
-  item.append(title, status, priority, actions);
-  return item;
+  card.append(
+    createText("h3", "task-title", task.title),
+    createText("span", "task-status", task.completed ? "Выполнена" : "В работе"),
+    createText("span", "task-priority", PRIORITY_LABELS[task.priority] ?? task.priority),
+    actions
+  );
+  return card;
 }
 
 export function renderTaskList(listElement, tasks) {
-  const fragment = document.createDocumentFragment();
-  for (const task of tasks) fragment.append(createTaskElement(task));
-  listElement.replaceChildren(fragment);
+  listElement.replaceChildren(...tasks.map(createTaskElement)); // сам ul остаётся
 }
 
 export function renderSummary(summaryElement, tasks, visibleCount) {
-  const { total, completed, pending, progress } = getTaskStats(tasks);
-
-  summaryElement.querySelector('[data-stat="total"]').textContent = String(total);
-  summaryElement.querySelector('[data-stat="completed"]').textContent = String(completed);
-  summaryElement.querySelector('[data-stat="pending"]').textContent = String(pending);
-  summaryElement.querySelector('[data-stat="progress"]').textContent = `${progress.toFixed(1)}%`;
-  summaryElement.querySelector('[data-stat="visible"]').textContent = String(visibleCount);
+  const stats = getTaskStats(tasks);
+  // ПРЕДПОЛОЖЕНИЕ: getTaskStats возвращает { total, completed, pending, progress }.
+  // Если в вашей ПР2 поля называются иначе (например percent), поправьте только эти строки.
+  const progress = Number.isFinite(stats.progress) ? stats.progress : 0;
+  const values = {
+    total: stats.total,
+    completed: stats.completed,
+    pending: stats.pending,
+    progress: progress.toFixed(1) + "%",
+    visible: visibleCount,
+  };
+  for (const [name, value] of Object.entries(values)) {
+    const node = summaryElement.querySelector(`[data-stat="${name}"]`);
+    if (node) node.textContent = String(value);
+  }
 }
 
 export function renderEmptyState(messageElement, total, visibleCount) {
-  if (total === 0 && visibleCount === 0) {
-    messageElement.textContent = "Список задач пуст.";
-    messageElement.hidden = false;
-  } else if (total > 0 && visibleCount === 0) {
-    messageElement.textContent = "Нет задач по выбранному фильтру.";
-    messageElement.hidden = false;
-  } else {
+  if (visibleCount > 0) {
     messageElement.textContent = "";
     messageElement.hidden = true;
+    return;
   }
+  messageElement.textContent = total === 0 ? "Список задач пуст." : "Нет задач по выбранному фильтру.";
+  messageElement.hidden = false;
 }

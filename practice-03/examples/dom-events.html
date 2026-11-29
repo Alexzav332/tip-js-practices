@@ -3,25 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Эксперименты DOM и событий</title>
+  <title>ПР3 — Эксперименты с DOM</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../styles.css">
   <script type="module" src="./dom-events.js"></script>
 </head>
 <body>
-  <header class="site-header"><div class="container"><p class="eyebrow">Практическая работа № 3</p><h1>Эксперименты DOM и событий</h1></div></header>
-  <main class="container page-content">
-    <section class="list-panel">
-      <h2>Песочница DOM</h2>
-      <p>Откройте DevTools → Console. Поочерёдно нажмите кнопки и сравните вывод с прогнозом.</p>
-      <div id="experiment-root">
-        <h3 id="experiment-title">Заголовок эксперимента</h3>
-        <button type="button" id="add-item">Добавить запись</button>
-        <button type="button" id="change-title"><span>Изменить заголовок</span></button>
-        <ul id="experiment-list"><li data-id="1">Первая запись</li></ul>
-      </div>
-      <div id="event-log" aria-live="polite"></div>
-      <p><a href="../index.html">Вернуться к списку задач</a></p>
+  <main class="page">
+    <p><a href="../index.html">К приложению</a></p>
+    <h1>DOM и события</h1>
+    <p>До действий необходимо записать прогноз. После — сравнить с выводом в Console.</p>
+    <section id="lab-card" class="lab-card" aria-label="Контейнер эксперимента">
+      <h2 id="lab-title">Исходный заголовок</h2>
+      <button id="lab-button" type="button" data-task-id="23"><span id="lab-label">Изменить заголовок</span></button>
     </section>
+    <ul id="lab-list"><li>Первая запись</li></ul>
+    <button id="append-button" type="button">Добавить запись</button>
+    <h2>Журнал событий</h2>
+    <pre id="lab-log" aria-live="polite">Нажмите на вложенный текст кнопки.</pre>
   </main>
 </body>
 </html>

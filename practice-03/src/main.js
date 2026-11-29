@@ -1,56 +1,55 @@
-import { demoTasks, variantTasks } from "./data.js";
-import { findTaskById, removeTask, setTaskCompleted } from "./task-service.js";
+import { demoTasks, variantTasks, variantNumber } from "./data.js";
+import { findTaskById, setTaskCompleted, removeTask } from "./task-service.js";
 import { getVisibleTasks } from "./task-selectors.js";
-import { renderEmptyState, renderSummary, renderTaskList } from "./task-view.js";
+import { renderTaskList, renderSummary, renderEmptyState } from "./task-view.js";
 
-const taskListElement = document.querySelector("#task-list");
-const filterControlsElement = document.querySelector("#filter-controls");
-const summaryElement = document.querySelector("#task-summary");
-const emptyStateElement = document.querySelector("#empty-state");
-const operationMessageElement = document.querySelector("#operation-message");
+const elements = {
+  list: document.querySelector("#task-list"),
+  filters: document.querySelector("#task-filters"),
+  summary: document.querySelector("#task-summary"),
+  empty: document.querySelector("#empty-message"),
+  message: document.querySelector("#operation-message"),
+  datasetLabel: document.querySelector("#dataset-label"),
+};
 
-const isVariantDataset = new URLSearchParams(window.location.search).get("dataset") === "variant";
-const initialTasks = isVariantDataset ? variantTasks : demoTasks;
+// Готовая служебная часть: ?dataset=variant включает данные своего варианта.
+// Наборы не смешиваются, редактировать код для переключения не требуется.
+const isVariant = new URLSearchParams(window.location.search).get("dataset") === "variant";
+const initialTasks = isVariant ? variantTasks : demoTasks;
 let currentTasks = initialTasks.map((task) => ({ ...task }));
 let currentFilter = "all";
 
-function renderApp() {
-  const visibleTasks = getVisibleTasks(currentTasks, currentFilter);
-  renderTaskList(taskListElement, visibleTasks);
-  renderSummary(summaryElement, currentTasks, visibleTasks.length);
-  renderEmptyState(emptyStateElement, currentTasks.length, visibleTasks.length);
+elements.datasetLabel.textContent = isVariant
+  ? `Индивидуальный вариант: ${variantNumber ?? "не указан"}`
+  : "Общий контрольный набор";
 
-  for (const button of filterControlsElement.querySelectorAll("button[data-filter]")) {
+function renderApp() {
+  const visible = getVisibleTasks(currentTasks, currentFilter);
+  renderTaskList(elements.list, visible);
+  renderSummary(elements.summary, currentTasks, visible.length);
+  renderEmptyState(elements.empty, currentTasks.length, visible.length);
+  elements.filters.querySelectorAll("button[data-filter]").forEach((button) => {
     const active = button.dataset.filter === currentFilter;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
-  }
-}
-
-function restoreTaskFocus(id, action) {
-  const taskButton = taskListElement.querySelector(
-    `li[data-task-id="${id}"] button[data-action="${action}"]`,
-  );
-  if (taskButton) {
-    taskButton.focus();
-    return;
-  }
-  filterControlsElement.querySelector(`button[data-filter="${currentFilter}"]`)?.focus();
+  });
 }
 
 function handleTaskListClick(event) {
   if (!(event.target instanceof Element)) return;
+
   const button = event.target.closest("button[data-action]");
-  if (!button || !taskListElement.contains(button)) return;
+  if (!button || !elements.list.contains(button)) return;
 
   const action = button.dataset.action;
   if (action !== "toggle" && action !== "delete") return;
-  const card = button.closest("li[data-task-id]");
-  if (!card || !taskListElement.contains(card)) return;
 
-  const id = Number(card.dataset.taskId);
+  const card = button.closest("li[data-task-id]");
+  if (!card || !elements.list.contains(card)) return;
+
+  const id = Number(card.dataset.taskId); // "4abc" -> NaN, "" -> 0
   if (!Number.isSafeInteger(id) || id <= 0) {
-    operationMessageElement.textContent = "Не удалось определить корректный идентификатор задачи.";
+    elements.message.textContent = "Не удалось определить задачу: некорректный идентификатор.";
     return;
   }
 
@@ -58,7 +57,7 @@ function handleTaskListClick(event) {
   if (action === "toggle") {
     const task = findTaskById(currentTasks, id);
     if (!task) {
-      operationMessageElement.textContent = `Задача с id ${id} не найдена в текущем списке.`;
+      elements.message.textContent = `Задача с номером ${id} не найдена.`;
       return;
     }
     result = setTaskCompleted(currentTasks, id, !task.completed);
@@ -67,12 +66,12 @@ function handleTaskListClick(event) {
   }
 
   if (!result.ok) {
-    operationMessageElement.textContent = result.error;
+    elements.message.textContent = result.error; // данные не меняются
     return;
   }
 
   currentTasks = result.tasks;
-  operationMessageElement.textContent = "";
+  elements.message.textContent = "";
   renderApp();
   restoreTaskFocus(id, action);
 }
@@ -80,15 +79,33 @@ function handleTaskListClick(event) {
 function handleFilterClick(event) {
   if (!(event.target instanceof Element)) return;
   const button = event.target.closest("button[data-filter]");
-  if (!button || !filterControlsElement.contains(button)) return;
-
-  const requestedFilter = button.dataset.filter;
-  if (!["all", "pending", "completed"].includes(requestedFilter)) return;
-  currentFilter = requestedFilter;
-  operationMessageElement.textContent = "";
+  if (!button || !elements.filters.contains(button)) return;
+  const value = button.dataset.filter;
+  if (!["all", "pending", "completed"].includes(value)) return;
+  currentFilter = value; // полный currentTasks не меняется
+  elements.message.textContent = "";
   renderApp();
 }
 
-taskListElement.addEventListener("click", handleTaskListClick);
-filterControlsElement.addEventListener("click", handleFilterClick);
-renderApp();
+// Готовая вспомогательная функция. Сохраняет понятную позицию клавиатурного фокуса
+// после замены карточек. Если карточки больше нет, фокус получает активный фильтр.
+function restoreTaskFocus(id, action) {
+  const actionButton = elements.list.querySelector(
+    `[data-task-id="${id}"] button[data-action="${action}"]`,
+  );
+  const filterButton = elements.filters.querySelector(`[data-filter="${currentFilter}"]`);
+  (actionButton ?? filterButton)?.focus();
+}
+
+// Подписки выполняются один раз. Эти контейнеры не заменяются при перерисовке.
+elements.list.addEventListener("click", handleTaskListClick);
+elements.filters.addEventListener("click", handleFilterClick);
+
+// До реализации renderApp ожидается сообщение о заглушке.
+// try/catch здесь — готовая диагностика старта, а не замена проверки result.ok.
+try {
+  renderApp();
+} catch (error) {
+  elements.message.textContent = `Ошибка запуска: ${error.message}`;
+  console.error(error);
+}
