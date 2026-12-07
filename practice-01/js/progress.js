@@ -1,7 +1,7 @@
 "use strict";
 
 const totalTasks = 20;
-const completedTasks = 11;
+const completedTasks = 7;
 
 if (typeof totalTasks !== "number" || typeof completedTasks !== "number") {
   console.log("Ошибка: вместо числа передана строка.");
